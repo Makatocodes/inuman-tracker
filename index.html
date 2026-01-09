@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Makatoto Connection Check</title>
+    <style>
+        /* --- RESET & BASIC STYLES --- */
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f0f2f5;
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            overflow: hidden;
+        }
+
+        /* --- LOADING CONTAINER --- */
+        .loading-container {
+            text-align: center;
+        }
+
+        .letters-box {
+            display: flex;
+            gap: 5px;
+        }
+
+        /* --- JUMPING LETTERS ANIMATION --- */
+        .letter {
+            font-size: 3rem;
+            font-weight: 900;
+            color: #333;
+            display: inline-block;
+            animation: jump 1.5s infinite ease-in-out;
+        }
+
+        /* Random delays for "Random" jumping effect */
+        .letter:nth-child(1) { animation-delay: 0.1s; color: #e74c3c; }
+        .letter:nth-child(2) { animation-delay: 0.3s; color: #f1c40f; }
+        .letter:nth-child(3) { animation-delay: 0.6s; color: #2ecc71; }
+        .letter:nth-child(4) { animation-delay: 0.2s; color: #3498db; }
+        .letter:nth-child(5) { animation-delay: 0.5s; color: #9b59b6; }
+        .letter:nth-child(6) { animation-delay: 0.8s; color: #e67e22; }
+        .letter:nth-child(7) { animation-delay: 0.4s; color: #1abc9c; }
+        .letter:nth-child(8) { animation-delay: 0.7s; color: #34495e; }
+
+        @keyframes jump {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-20px); }
+        }
+
+        .loading-text {
+            margin-top: 20px;
+            font-size: 1.2rem;
+            color: #666;
+            opacity: 0;
+            animation: fadeIn 2s forwards;
+        }
+
+        @keyframes fadeIn {
+            to { opacity: 1; }
+        }
+
+        /* --- OFFLINE POPUP (MODAL) --- */
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.5);
+            backdrop-filter: blur(5px);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+            
+            /* Hidden by default */
+            opacity: 0;
+            visibility: hidden; 
+            transition: all 0.3s ease;
+        }
+
+        .modal-overlay.active {
+            opacity: 1;
+            visibility: visible;
+        }
+
+        .modal-content {
+            background: white;
+            padding: 2rem;
+            border-radius: 20px;
+            text-align: center;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            max-width: 90%;
+            width: 400px;
+            transform: scale(0.8);
+            transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        .modal-overlay.active .modal-content {
+            transform: scale(1);
+        }
+
+        .sticker-area {
+            font-size: 4rem;
+            margin-bottom: 1rem;
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+        }
+
+        .sticker {
+            display: inline-block;
+            animation: shake 2s infinite;
+        }
+
+        @keyframes shake {
+            0% { transform: rotate(0deg); }
+            25% { transform: rotate(5deg); }
+            75% { transform: rotate(-5deg); }
+            100% { transform: rotate(0deg); }
+        }
+
+        .modal-title {
+            font-size: 1.5rem;
+            margin-bottom: 10px;
+            color: #333;
+        }
+
+        .modal-desc {
+            color: #666;
+            margin-bottom: 20px;
+        }
+
+        .close-btn {
+            background: #ff4757;
+            color: white;
+            border: none;
+            padding: 10px 25px;
+            font-size: 1rem;
+            border-radius: 50px;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+
+        .close-btn:hover {
+            background: #ff6b81;
+        }
+
+        /* --- RESPONSIVE ADJUSTMENTS --- */
+        @media (max-width: 600px) {
+            .letter { font-size: 2rem; }
+            .modal-content { padding: 1.5rem; }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="loading-container" id="loadingScreen">
+        <div class="letters-box" id="lettersBox">
+            <span class="letter">M</span>
+            <span class="letter">A</span>
+            <span class="letter">K</span>
+            <span class="letter">A</span>
+            <span class="letter">T</span>
+            <span class="letter">O</span>
+            <span class="letter">T</span>
+            <span class="letter">O</span>
+        </div>
+        <div class="loading-text">Connecting...</div>
+    </div>
+
+    <div class="modal-overlay" id="offlineModal">
+        <div class="modal-content">
+            <div class="sticker-area">
+                <span class="sticker">🦖</span>
+                <span class="sticker">🔌</span>
+                <span class="sticker">🚫</span>
+            </div>
+            <h2 class="modal-title">No Internet!</h2>
+            <p class="modal-desc">Oops! It looks like you're disconnected. Please check your connection.</p>
+            <button class="close-btn" id="closeBtn">Close</button>
+        </div>
+    </div>
+
+    <script>
+        // CONFIGURATION
+        const TARGET_WEBSITE = "https://inuman-tracker.wuaze.com"; // Change this to your destination
+        const REDIRECT_DELAY = 3000; // 3 seconds delay to see the animation
+
+        // DOM ELEMENTS
+        const offlineModal = document.getElementById('offlineModal');
+        const closeBtn = document.getElementById('closeBtn');
+        const loadingText = document.querySelector('.loading-text');
+
+        // FUNCTION: Handle Redirect
+        function handleOnline() {
+            console.log("Online detected. Preparing redirect...");
+            offlineModal.classList.remove('active'); // Hide popup if open
+            loadingText.textContent = "Redirecting...";
+            
+            setTimeout(() => {
+                // Check one last time before moving
+                if (navigator.onLine) {
+                    window.location.href = TARGET_WEBSITE;
+                }
+            }, REDIRECT_DELAY);
+        }
+
+        // FUNCTION: Handle Offline
+        function handleOffline() {
+            console.log("Offline detected.");
+            loadingText.textContent = "Waiting for connection...";
+            offlineModal.classList.add('active');
+        }
+
+        // INITIAL CHECK
+        window.addEventListener('load', () => {
+            if (navigator.onLine) {
+                handleOnline();
+            } else {
+                handleOffline();
+            }
+        });
+
+        // LISTEN FOR CHANGES (If user disconnects/reconnects while on page)
+        window.addEventListener('online', handleOnline);
+        window.addEventListener('offline', handleOffline);
+
+        // POPUP CLOSE BUTTON
+        closeBtn.addEventListener('click', () => {
+            offlineModal.classList.remove('active');
+        });
+    </script>
+</body>
+</html>
